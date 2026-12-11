@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check validate-manifest clean
+.PHONY: help setup lint format test check parse-papers validate-manifest clean
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
@@ -17,6 +17,9 @@ format: ## Auto-fix lint issues and format the code
 
 test: ## Run the test suite
 	uv run pytest
+
+parse-papers: ## Extract and parse LaTeX archives from the manifest
+	uv run python ingest/parser.py
 
 check: lint test ## Run lint and tests together (same checks CI will run)
 

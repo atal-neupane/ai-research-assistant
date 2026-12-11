@@ -1,2 +1,10 @@
+"""AI Research Assistant package."""
+
+__all__ = ["main"]
+
+
 def main() -> None:
-    print("Hello from ai-research-assistant!")
+    """Run the command-line interface."""
+    from ai_research_assistant.cli import main as cli_main
+
+    cli_main()

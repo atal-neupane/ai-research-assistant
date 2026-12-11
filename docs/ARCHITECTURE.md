@@ -1,0 +1,155 @@
+# RAG Architecture
+
+## Goal
+
+Build an open-source retrieval-augmented generation assistant for 3D Gaussian
+Splatting compression papers. Answers must be grounded in retrieved passages,
+include passage-level citations, and abstain when the indexed evidence is
+insufficient.
+
+## Pipeline
+
+```text
+LaTeX/PDF sources
+      |
+      v
+Download and parse
+      |
+      v
+Normalize paper structure
+      |
+      v
+Semantic chunking
+      |
+      v
+Embedding generation
+      |
+      v
+Hybrid index (dense vectors + full text)
+      |
+      v
+Question retrieval and reranking
+      |
+      v
+Grounded answer generation
+      |
+      v
+Cited response or abstention
+```
+
+## Package Structure
+
+```text
+src/ai_research_assistant/
+├── __init__.py
+├── cli.py
+├── config.py
+├── api/
+│   ├── __init__.py
+│   └── app.py
+├── evaluation/
+│   ├── __init__.py
+│   ├── dataset.py
+│   └── metrics.py
+├── generation/
+│   ├── __init__.py
+│   ├── answer.py
+│   ├── llm.py
+│   └── prompts.py
+├── ingestion/
+│   ├── __init__.py
+│   ├── chunker.py
+│   ├── discover.py
+│   ├── models.py
+│   └── parser.py
+└── retrieval/
+    ├── __init__.py
+    ├── embeddings.py
+    ├── reranker.py
+    ├── search.py
+    └── vector_store.py
+```
+
+## Component Responsibilities
+
+### Ingestion
+
+- Discover papers from `manifest.csv`.
+- Download arXiv LaTeX sources.
+- Parse LaTeX first and PDF as a fallback.
+- Normalize paper metadata and source sections.
+- Produce deterministic, citation-aware chunks.
+
+### Retrieval
+
+- Embed chunks and queries with `BAAI/bge-m3`.
+- Store dense vectors and full-text representations.
+- Support metadata filters for paper, year, section, and technique.
+- Combine dense and full-text results with reciprocal-rank fusion.
+- Rerank passages before generation.
+
+### Generation
+
+- Send only retrieved passages to the language model.
+- Require factual claims to have passage citations.
+- Preserve numeric values and units.
+- Return an explicit abstention when evidence is insufficient.
+- Keep structured result extraction separate from free-form answers.
+
+### Evaluation
+
+- Test lookup, method, comparison, and unanswerable questions.
+- Measure retrieval recall and precision.
+- Verify citation correctness and answer factuality.
+- Verify abstention behavior and table extraction.
+
+### API
+
+- `POST /index`: index papers.
+- `POST /chat`: answer a grounded question.
+- `POST /evaluate`: run evaluation queries.
+- `GET /health`: report service health.
+
+## MVP Implementation Order
+
+1. Parse and normalize papers.
+2. Implement deterministic semantic chunking and metadata.
+3. Add a vector store and embedding interface.
+4. Implement hybrid retrieval and reranking.
+5. Add grounded answer generation.
+6. Validate citations and abstention.
+7. Add structured result extraction.
+8. Add evaluation and CI checks.
+9. Add FastAPI and Docker support.
+
+## Data Contracts
+
+### Chunk
+
+Each chunk should include:
+
+- Paper title and arXiv ID
+- Publication year
+- Section and subsection
+- Chunk text
+- Source location
+- Deterministic chunk ID
+- Optional table or figure metadata
+
+### Answer
+
+```json
+{
+  "answer": "Grounded answer text",
+  "citations": [
+    {
+      "paper_id": "2311.17245",
+      "title": "LightGaussian",
+      "section": "Experimental Results",
+      "chunk_id": "2311.17245:s7:c2",
+      "quote": "Relevant exact passage"
+    }
+  ],
+  "confidence": "high",
+  "abstained": false
+}
