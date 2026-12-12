@@ -15,6 +15,8 @@ class Chunk:
     year: int | None = None
     subsection: str | None = None
     source_location: str | None = None
+    chunk_type: str = "text"
+    table_label: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,3 +50,4 @@ class ParsedPaper:
     tables: tuple[PaperTable, ...]
     source_location: str
     authors: tuple[str, ...] = ()
+    year: int | None = None
