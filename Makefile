@@ -18,7 +18,7 @@ format: ## Auto-fix lint issues and format the code
 test: ## Run the test suite
 	uv run pytest
 
-parse-papers: ## Extract and parse LaTeX archives from the manifest
+parse-papers: ## Parse LaTeX archives and write citation-aware chunks
 	uv run python ingest/parser.py
 
 check: lint test ## Run lint and tests together (same checks CI will run)

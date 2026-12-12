@@ -111,6 +111,7 @@ class LatexPaperParser:
         source_dir: str | Path,
         paper_id: str,
         title_fallback: str = "",
+        year: int | None = None,
     ) -> ParsedPaper:
         """Parse a directory containing an extracted LaTeX paper."""
         source_dir = Path(source_dir)
@@ -123,8 +124,8 @@ class LatexPaperParser:
         title = self._extract_title(expanded) or title_fallback or root.stem
         authors = self._extract_authors(expanded)
         abstract = self._extract_abstract(expanded)
-        sections = self._extract_sections(expanded, root)
-        tables = self._extract_tables(expanded, root)
+        sections = self._extract_sections(expanded, root, source_dir)
+        tables = self._extract_tables(expanded, root, source_dir)
 
         return ParsedPaper(
             paper_id=paper_id,
@@ -132,8 +133,9 @@ class LatexPaperParser:
             abstract=abstract,
             sections=sections,
             tables=tables,
-            source_location=str(root),
+            source_location=str(root.relative_to(source_dir)),
             authors=tuple(authors),
+            year=year,
         )
 
     def parse_archive(
@@ -142,19 +144,22 @@ class LatexPaperParser:
         paper_id: str,
         output_dir: str | Path,
         title_fallback: str = "",
+        year: int | None = None,
     ) -> ParsedPaper:
         """Extract and parse one arXiv LaTeX archive."""
         source_dir = self.extract_archive(archive_path, output_dir, paper_id)
-        return self.parse_directory(source_dir, paper_id, title_fallback)
+        return self.parse_directory(source_dir, paper_id, title_fallback, year)
 
     def parse_archives(
         self,
         archive_paths: Iterable[str | Path],
         output_dir: str | Path,
         title_fallbacks: dict[str, str] | None = None,
+        year_fallbacks: dict[str, int] | None = None,
     ) -> list[ParsedPaper]:
         """Parse multiple archives, deriving paper IDs from archive names."""
         title_fallbacks = title_fallbacks or {}
+        year_fallbacks = year_fallbacks or {}
         papers: list[ParsedPaper] = []
         for archive_path in archive_paths:
             archive_path = Path(archive_path)
@@ -168,6 +173,7 @@ class LatexPaperParser:
                     paper_id,
                     output_dir,
                     title_fallbacks.get(paper_id, ""),
+                    year_fallbacks.get(paper_id),
                 )
             )
         return papers
@@ -255,7 +261,12 @@ class LatexPaperParser:
             return ""
         return _normalize_latex(match.group(1))
 
-    def _extract_sections(self, text: str, root: Path) -> tuple[PaperSection, ...]:
+    def _extract_sections(
+        self,
+        text: str,
+        root: Path,
+        source_dir: Path,
+    ) -> tuple[PaperSection, ...]:
         sections: list[PaperSection] = []
         matches = list(_SECTION_RE.finditer(text))
         levels = {"section": 1, "subsection": 2, "subsubsection": 3}
@@ -272,12 +283,17 @@ class LatexPaperParser:
                         title=title,
                         text=section_text,
                         level=levels[section_name],
-                        source_location=str(root),
+                        source_location=str(root.relative_to(source_dir)),
                     )
                 )
         return tuple(sections)
 
-    def _extract_tables(self, text: str, root: Path) -> tuple[PaperTable, ...]:
+    def _extract_tables(
+        self,
+        text: str,
+        root: Path,
+        source_dir: Path,
+    ) -> tuple[PaperTable, ...]:
         tables: list[PaperTable] = []
         for table_match in _TABLE_RE.finditer(text):
             table_text = table_match.group(1)
@@ -299,7 +315,7 @@ class LatexPaperParser:
                     PaperTable(
                         caption=caption,
                         rows=tuple(rows),
-                        source_location=str(root),
+                        source_location=str(root.relative_to(source_dir)),
                         label=label,
                     )
                 )

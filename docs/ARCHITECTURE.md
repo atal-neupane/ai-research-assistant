@@ -79,6 +79,9 @@ src/ai_research_assistant/
 - Parse LaTeX first and PDF as a fallback.
 - Normalize paper metadata and source sections.
 - Produce deterministic, citation-aware chunks.
+- Use a 500-word target with 50-word overlap for prose; keep tables intact as
+  individual table chunks.
+- Write normalized chunks to `data/chunks.jsonl` for embedding/indexing.
 
 ### Retrieval
 
