@@ -85,11 +85,16 @@ src/ai_research_assistant/
 
 ### Retrieval
 
-- Embed chunks and queries with `BAAI/bge-m3`.
-- Store dense vectors and full-text representations.
+- Embed chunks and queries with Cloudflare Workers AI `@cf/baai/bge-m3`.
+- Store dense vectors and PostgreSQL full-text representations in PGVector.
 - Support metadata filters for paper, year, section, and technique.
 - Combine dense and full-text results with reciprocal-rank fusion.
 - Rerank passages before generation.
+
+Set `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `DATABASE_URL` in the
+environment before running `make index-papers`. The account token is read only
+from the environment and is never written to the index. Run `make parse-papers`
+first to generate `data/chunks.jsonl`.
 
 ### Generation
 

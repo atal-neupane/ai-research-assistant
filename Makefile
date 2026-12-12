@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check parse-papers validate-manifest clean
+.PHONY: help setup lint format test check parse-papers index-papers validate-manifest clean
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
@@ -20,6 +20,9 @@ test: ## Run the test suite
 
 parse-papers: ## Parse LaTeX archives and write citation-aware chunks
 	uv run python ingest/parser.py
+
+index-papers: ## Embed chunks with Cloudflare Workers AI and index them in PGVector
+	uv run python ingest/index.py
 
 check: lint test ## Run lint and tests together (same checks CI will run)
 
