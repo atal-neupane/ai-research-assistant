@@ -14,6 +14,8 @@ class Settings:
     data_dir: str = "data"
     manifest_path: str = "manifest.csv"
     embedding_model: str = "@cf/baai/bge-m3"
+    reranker_model: str = "@cf/baai/bge-reranker-base"
+    generation_model: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
     cloudflare_account_id: str | None = None
     cloudflare_api_token: str | None = None
     database_url: str | None = None
@@ -31,6 +33,14 @@ class Settings:
             embedding_model=os.getenv(
                 "CLOUDFLARE_EMBEDDING_MODEL",
                 "@cf/baai/bge-m3",
+            ),
+            reranker_model=os.getenv(
+                "CLOUDFLARE_RERANKER_MODEL",
+                "@cf/baai/bge-reranker-base",
+            ),
+            generation_model=os.getenv(
+                "CLOUDFLARE_GENERATION_MODEL",
+                "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
             ),
             cloudflare_account_id=os.getenv("CLOUDFLARE_ACCOUNT_ID"),
             cloudflare_api_token=os.getenv("CLOUDFLARE_API_TOKEN"),

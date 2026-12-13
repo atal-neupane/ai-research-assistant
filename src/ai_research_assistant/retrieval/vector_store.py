@@ -4,6 +4,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from pgvector import Vector
 from pgvector.psycopg import register_vector
 from psycopg import Connection, connect
 
@@ -40,6 +41,16 @@ class VectorStore(Protocol):
         year: int | None = None,
     ) -> list[SearchResult]:
         """Return nearest chunks, optionally filtered by metadata."""
+
+    def full_text_search(
+        self,
+        query: str,
+        k: int = 5,
+        paper_id: str | None = None,
+        section: str | None = None,
+        year: int | None = None,
+    ) -> list[SearchResult]:
+        """Return full-text matches, optionally filtered by metadata."""
 
 
 class PGVectorStore:
@@ -137,7 +148,7 @@ class PGVectorStore:
                     chunk.source_location,
                     chunk.chunk_type,
                     chunk.table_label,
-                    list(embedding),
+                    Vector(list(embedding)),
                 )
             )
 
@@ -182,7 +193,8 @@ class PGVectorStore:
             )
 
         conditions: list[str] = []
-        parameters: list[object] = [list(query_embedding)]
+        vector = Vector(list(query_embedding))
+        parameters: list[object] = [vector]
         for column, value in (
             ("paper_id", paper_id),
             ("section", section),

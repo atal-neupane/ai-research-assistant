@@ -88,21 +88,29 @@ src/ai_research_assistant/
 - Embed chunks and queries with Cloudflare Workers AI `@cf/baai/bge-m3`.
 - Store dense vectors and PostgreSQL full-text representations in PGVector.
 - Support metadata filters for paper, year, section, and technique.
-- Combine dense and full-text results with reciprocal-rank fusion.
-- Rerank passages before generation.
+- Embed each query, search both indexes, and combine their rankings with
+  reciprocal-rank fusion (RRF).
+- Optionally rerank fused passages with Cloudflare Workers AI
+  `@cf/baai/bge-reranker-base` before generation.
 
 Set `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `DATABASE_URL` in the
-environment before running `make index-papers`. The account token is read only
-from the environment and is never written to the index. Run `make parse-papers`
-first to generate `data/chunks.jsonl`.
+environment before running `make index-papers`. The reranker can be configured
+with `CLOUDFLARE_RERANKER_MODEL`. Credentials are read only from the environment
+and are never written to the index. Run `make parse-papers` first to generate
+`data/chunks.jsonl`.
 
 ### Generation
 
-- Send only retrieved passages to the language model.
-- Require factual claims to have passage citations.
+- Send only retrieved passages to Cloudflare Workers AI
+  `@cf/meta/llama-3.3-70b-instruct-fp8-fast` in JSON mode.
+- Require citations to reference retrieved chunk IDs and include exact quotes
+  verified against the source chunk.
 - Preserve numeric values and units.
-- Return an explicit abstention when evidence is insufficient.
+- Abstain when no passages are retrieved or evidence is insufficient.
 - Keep structured result extraction separate from free-form answers.
+
+Configure the generation model with `CLOUDFLARE_GENERATION_MODEL`. The default
+model can be changed without modifying application code.
 
 ### Evaluation
 

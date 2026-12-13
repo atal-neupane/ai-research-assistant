@@ -3,6 +3,7 @@ import json
 from urllib.error import HTTPError
 
 import pytest
+from pgvector import Vector
 
 from ai_research_assistant.ingestion.models import Chunk
 from ai_research_assistant.retrieval import embeddings, vector_store
@@ -167,11 +168,11 @@ def test_pgvector_similarity_search_filters_and_maps_chunk(monkeypatch):
     query, parameters = cursor.executed[0]
     assert "paper_id = %s" in query
     assert "year = %s" in query
-    assert parameters == [
-        [0.1, 0.2, 0.3],
+    assert parameters[0] == Vector([0.1, 0.2, 0.3])
+    assert parameters[1:] == [
         "1234.5678",
         2025,
-        [0.1, 0.2, 0.3],
+        Vector([0.1, 0.2, 0.3]),
         4,
     ]
     assert results[0].chunk == Chunk(
@@ -203,6 +204,28 @@ def test_pgvector_upsert_checks_embedding_dimensions(monkeypatch):
 
     with pytest.raises(ValueError, match="3 dimensions"):
         store.upsert([chunk], [[0.1, 0.2]])
+
+
+def test_pgvector_upsert_adapts_embedding_as_vector(monkeypatch):
+    cursor = _FakeCursor()
+    monkeypatch.setattr(vector_store, "register_vector", lambda _connection: None)
+    store = PGVectorStore(
+        "postgresql://unused",
+        embedding_dimensions=3,
+        connection_factory=lambda *_args: _FakeConnection(cursor),
+    )
+    chunk = Chunk(
+        chunk_id="chunk-1",
+        paper_id="paper-1",
+        title="Paper",
+        text="Text",
+        section="Intro",
+    )
+
+    store.upsert([chunk], [[0.1, 0.2, 0.3]])
+
+    assert len(cursor.batch) == 1
+    assert cursor.batch[0][1][0][-1] == Vector([0.1, 0.2, 0.3])
 
 
 def test_pgvector_initialization_creates_vector_and_text_indexes(monkeypatch):
