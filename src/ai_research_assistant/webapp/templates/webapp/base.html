@@ -1,0 +1,44 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}Papertrail · Research assistant{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'webapp/style.css' %}">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="{% url 'webapp:dashboard' %}">
+        <span class="brand-mark">P</span>
+        <span>papertrail<small>RESEARCH WORKSPACE</small></span>
+      </a>
+      <div class="side-label">WORKSPACE</div>
+      <a class="nav-link active" href="{% url 'webapp:dashboard' %}">
+        <span class="nav-icon">⌂</span> Overview
+      </a>
+      <a class="nav-link" href="{% url 'webapp:dashboard' %}#ask">
+        <span class="nav-icon">✳</span> Ask a question
+      </a>
+      <a class="nav-link" href="{% url 'webapp:dashboard' %}#papers">
+        <span class="nav-icon">▤</span> Paper manifest
+      </a>
+      <div class="sidebar-note">
+        <span class="status-dot"></span>
+        <span>Grounded in your collection<small>Answers include passage citations</small></span>
+      </div>
+      <div class="sidebar-footer">3D GAUSSIAN SPLATTING<br>COMPRESSION RESEARCH</div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <span class="breadcrumb">Research workspace <span>/</span> {% block breadcrumb %}Overview{% endblock %}</span>
+        <span class="topbar-status"><i></i> Local workspace</span>
+      </header>
+      {% block content %}{% endblock %}
+      <footer class="page-footer">Answers are generated from indexed papers and include verified source passages.</footer>
+    </main>
+  </div>
+</body>
+</html>

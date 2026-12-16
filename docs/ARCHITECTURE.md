@@ -54,6 +54,7 @@ src/ai_research_assistant/
 ├── generation/
 │   ├── __init__.py
 │   ├── answer.py
+│   ├── extraction.py
 │   ├── llm.py
 │   └── prompts.py
 ├── ingestion/
@@ -62,12 +63,18 @@ src/ai_research_assistant/
 │   ├── discover.py
 │   ├── models.py
 │   └── parser.py
-└── retrieval/
+├── retrieval/
     ├── __init__.py
     ├── embeddings.py
     ├── reranker.py
     ├── search.py
     └── vector_store.py
+└── webapp/
+    ├── forms.py
+    ├── manifest.py
+    ├── settings.py
+    ├── urls.py
+    └── views.py
 ```
 
 ## Component Responsibilities
@@ -112,6 +119,12 @@ and are never written to the index. Run `make parse-papers` first to generate
 Configure the generation model with `CLOUDFLARE_GENERATION_MODEL`. The default
 model can be changed without modifying application code.
 
+The `extract-results` CLI extracts method/dataset/metric/value records from
+indexed prose and table chunks. Each record retains its paper and chunk IDs,
+plus a quote checked against the source chunk. Records are written to
+`data/extracted_results.jsonl`; use `--paper-id`, `--year`, and `--chunk-type`
+to scope a run.
+
 ### Evaluation
 
 - Test lookup, method, comparison, and unanswerable questions.
@@ -119,12 +132,13 @@ model can be changed without modifying application code.
 - Verify citation correctness and answer factuality.
 - Verify abstention behavior and table extraction.
 
-### API
+### Web interface
 
-- `POST /index`: index papers.
-- `POST /chat`: answer a grounded question.
-- `POST /evaluate`: run evaluation queries.
-- `GET /health`: report service health.
+- Run the Django app with `uv run python manage.py runserver`.
+- The dashboard submits questions to the existing hybrid retrieval and
+  citation-validated answer pipeline.
+- Add, edit, or remove papers through the dashboard; changes are written
+  atomically to the configured CSV manifest.
 
 ## MVP Implementation Order
 
@@ -136,7 +150,7 @@ model can be changed without modifying application code.
 6. Validate citations and abstention.
 7. Add structured result extraction.
 8. Add evaluation and CI checks.
-9. Add FastAPI and Docker support.
+9. Add a Django web interface for questions and manifest management.
 
 ## Data Contracts
 
@@ -155,6 +169,13 @@ Each chunk should include:
 ### Answer
 
 ```json
+
+### Extracted result
+
+Each structured result contains the paper ID and title, method, dataset,
+metric, reported value, optional unit and experimental condition, source chunk
+ID, and a supporting quote. Numeric values remain strings to preserve the
+paper's reported formatting.json
 {
   "answer": "Grounded answer text",
   "citations": [

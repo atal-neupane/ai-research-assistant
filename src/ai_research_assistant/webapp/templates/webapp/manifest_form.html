@@ -1,0 +1,31 @@
+{% extends "webapp/base.html" %}
+{% block title %}{{ title }} · Papertrail{% endblock %}
+{% block breadcrumb %}<a href="{% url 'webapp:dashboard' %}">Overview</a> <span>/</span> {{ title }}{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <div class="eyebrow">PAPER COLLECTION</div>
+    <h1>{{ title }}</h1>
+    <p>Update the details stored in your paper manifest.</p>
+  </div>
+  <a class="button button-secondary" href="{% url 'webapp:dashboard' %}">← Back to workspace</a>
+</section>
+<section class="panel form-panel">
+  {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="manifest-form">
+    {% csrf_token %}
+    {% for field in form %}
+    <div class="form-field{% if field.errors %} has-error{% endif %}">
+      <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span>*</span>{% endif %}</label>
+      {{ field }}
+      {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+      {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+    </div>
+    {% endfor %}
+    <div class="form-actions">
+      <a class="button button-secondary" href="{% url 'webapp:dashboard' %}">Cancel</a>
+      <button class="button button-primary" type="submit">Save paper <span>→</span></button>
+    </div>
+  </form>
+</section>
+{% endblock %}

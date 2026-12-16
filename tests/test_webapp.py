@@ -1,0 +1,142 @@
+"""Tests for the Django dashboard and manifest editing flow."""
+
+import csv
+import os
+
+import django
+import pytest
+from django.test import Client
+
+os.environ.setdefault(
+    "DJANGO_SETTINGS_MODULE",
+    "ai_research_assistant.webapp.settings",
+)
+django.setup()
+
+from ai_research_assistant.generation.answer import Answer, Citation
+from ai_research_assistant.webapp import views
+from ai_research_assistant.webapp.manifest import MANIFEST_FIELDS
+
+
+@pytest.fixture
+def manifest(tmp_path, monkeypatch):
+    path = tmp_path / "manifest.csv"
+    monkeypatch.setenv("MANIFEST_PATH", str(path))
+    with path.open("w", newline="", encoding="utf-8") as output:
+        writer = csv.DictWriter(output, fieldnames=MANIFEST_FIELDS)
+        writer.writeheader()
+        writer.writerow(
+            {
+                "arxiv_id": "2308.04079",
+                "title": "Gaussian Splatting",
+                "date": "2023",
+                "venue": "ACM",
+                "category": "original",
+                "code_url": "https://example.com",
+                "is_thesis_baseline": "yes",
+                "status": "downloaded",
+            }
+        )
+    return path
+
+
+def test_dashboard_lists_manifest_and_query_form(manifest):
+    response = Client().get("/")
+
+    assert response.status_code == 200
+    assert b"Gaussian Splatting" in response.content
+    assert b"Ask your papers" in response.content
+    assert b"Paper manifest" in response.content
+
+
+def test_manifest_can_be_added_edited_and_removed(manifest):
+    client = Client()
+    added = client.post(
+        "/manifest/add/",
+        {
+            "arxiv_id": "2311.17245",
+            "title": "LightGaussian",
+            "date": "2023",
+            "venue": "NeurIPS",
+            "category": "compression",
+            "code_url": "",
+            "is_thesis_baseline": "yes",
+            "status": "downloaded",
+        },
+    )
+    assert added.status_code == 302
+
+    edited = client.post(
+        "/manifest/1/edit/",
+        {
+            "arxiv_id": "2311.17245",
+            "title": "LightGaussian Updated",
+            "date": "2023",
+            "venue": "NeurIPS",
+            "category": "compression",
+            "code_url": "",
+            "is_thesis_baseline": "yes",
+            "status": "indexed",
+        },
+    )
+    assert edited.status_code == 302
+
+    with manifest.open(newline="", encoding="utf-8") as source:
+        papers = list(csv.DictReader(source))
+    assert papers[1]["title"] == "LightGaussian Updated"
+    assert papers[1]["status"] == "indexed"
+
+    deleted = client.post("/manifest/1/delete/")
+    assert deleted.status_code == 302
+    with manifest.open(newline="", encoding="utf-8") as source:
+        assert len(list(csv.DictReader(source))) == 1
+
+
+def test_query_uses_existing_grounded_answer_pipeline(manifest, monkeypatch):
+    answer = Answer(
+        answer="The paper reports a 15x reduction.",
+        citations=[
+            Citation(
+                paper_id="2311.17245",
+                title="LightGaussian",
+                section="Results",
+                source_id="P1",
+                chunk_id="2311.17245:s0001:c0001",
+                quote="15x reduction",
+            )
+        ],
+        confidence="high",
+        abstained=False,
+    )
+    calls = []
+
+    def fake_ask_question(question, settings, **kwargs):
+        calls.append((question, kwargs))
+        return answer
+
+    monkeypatch.setattr(views, "ask_question", fake_ask_question)
+    response = Client().post(
+        "/query/",
+        {
+            "question": "What reduction does LightGaussian report?",
+            "paper_id": "2311.17245",
+            "section": "Results",
+            "year": "2023",
+            "k": "3",
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"The paper reports a 15x reduction." in response.content
+    assert b"15x reduction" in response.content
+    assert calls == [
+        (
+            "What reduction does LightGaussian report?",
+            {
+                "k": 3,
+                "paper_id": "2311.17245",
+                "section": "Results",
+                "year": 2023,
+            },
+        )
+    ]

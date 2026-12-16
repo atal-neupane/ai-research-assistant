@@ -46,7 +46,7 @@ def main() -> None:
 
     store.initialize()
     vectors = embeddings.embed_documents([chunk.text for chunk in chunks])
-    store.upsert(chunks, vectors)
+    store.replace_all(chunks, vectors)
     print(f"Indexed {len(chunks)} chunks into PostgreSQL/PGVector.")
 
 
