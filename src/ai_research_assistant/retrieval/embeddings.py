@@ -68,7 +68,7 @@ class CloudflareWorkersAIEmbeddings:
         embeddings: list[list[float]] = []
         for start in range(0, len(texts), self.batch_size):
             batch = texts[start : start + self.batch_size]
-            embeddings.extend(self._embed_batch(batch))
+            embeddings.extend(self._embed_batch_with_context_fallback(batch))
         return embeddings
 
     def embed_query(self, text: str) -> list[float]:
@@ -91,8 +91,10 @@ class CloudflareWorkersAIEmbeddings:
             with urlopen(request, timeout=self.timeout) as response:
                 payload = json.loads(response.read().decode("utf-8"))
         except HTTPError as error:
+            details = self._http_error_details(error)
+            suffix = f": {details}" if details else ""
             raise EmbeddingError(
-                f"Cloudflare embedding request failed with HTTP {error.code}"
+                f"Cloudflare embedding request failed with HTTP {error.code}{suffix}"
             ) from None
         except URLError as error:
             raise EmbeddingError(
@@ -119,6 +121,41 @@ class CloudflareWorkersAIEmbeddings:
             )
 
         return [self._validate_embedding(embedding) for embedding in raw_embeddings]
+
+    def _embed_batch_with_context_fallback(
+        self,
+        texts: Sequence[str],
+    ) -> list[list[float]]:
+        try:
+            return self._embed_batch(texts)
+        except EmbeddingError as error:
+            if "Max context reached" not in str(error) or len(texts) == 1:
+                raise
+
+            midpoint = len(texts) // 2
+            return self._embed_batch_with_context_fallback(
+                texts[:midpoint]
+            ) + self._embed_batch_with_context_fallback(texts[midpoint:])
+
+    @staticmethod
+    def _http_error_details(error: HTTPError) -> str:
+        try:
+            payload = json.loads(error.read().decode("utf-8"))
+        except UnicodeDecodeError, json.JSONDecodeError:
+            return ""
+        if not isinstance(payload, dict):
+            return ""
+        errors = payload.get("errors")
+        if not isinstance(errors, list):
+            return ""
+        messages = [
+            item["message"].strip()
+            for item in errors
+            if isinstance(item, dict)
+            and isinstance(item.get("message"), str)
+            and item["message"].strip()
+        ]
+        return "; ".join(messages)[:500]
 
     def _validate_embedding(self, embedding: object) -> list[float]:
         if not isinstance(embedding, list):

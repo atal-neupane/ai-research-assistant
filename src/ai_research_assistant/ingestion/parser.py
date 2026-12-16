@@ -106,6 +106,19 @@ class LatexPaperParser:
             tar.extractall(destination)
         return destination
 
+    def flatten_tex_files(self, source_dir: str | Path) -> str:
+        """Flatten a local LaTeX project into one LaTeX string."""
+
+        latex_source = process_latex_source(
+            local_folder=str(source_dir),
+            keep_comments=False,
+        )
+
+        if not latex_source:
+            raise ValueError("Could not extract LaTeX source.")
+
+        return latex_source
+
     def parse_directory(
         self,
         source_dir: str | Path,

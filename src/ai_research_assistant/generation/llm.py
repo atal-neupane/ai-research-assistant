@@ -77,6 +77,19 @@ class CloudflareWorkersAIChatModel:
 
     def generate(self, system_prompt: str, user_prompt: str) -> str:
         """Request a non-streaming JSON-mode response."""
+        return self.generate_structured(
+            system_prompt,
+            user_prompt,
+            self._ANSWER_SCHEMA,
+        )
+
+    def generate_structured(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        schema: dict[str, object],
+    ) -> str:
+        """Request a non-streaming response constrained by a JSON schema."""
         body = json.dumps(
             {
                 "messages": [
@@ -85,7 +98,7 @@ class CloudflareWorkersAIChatModel:
                 ],
                 "response_format": {
                     "type": "json_schema",
-                    "json_schema": self._ANSWER_SCHEMA,
+                    "json_schema": schema,
                 },
                 "max_tokens": self.max_tokens,
                 "temperature": 0,

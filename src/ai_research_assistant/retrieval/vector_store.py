@@ -10,6 +10,26 @@ from psycopg import Connection, connect
 
 from ai_research_assistant.ingestion.models import Chunk
 
+_UPSERT_CHUNKS_SQL = """
+    INSERT INTO paper_chunks (
+        chunk_id, paper_id, title, text, section, year,
+        subsection, source_location, chunk_type, table_label,
+        embedding
+    )
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+    ON CONFLICT (chunk_id) DO UPDATE SET
+        paper_id = EXCLUDED.paper_id,
+        title = EXCLUDED.title,
+        text = EXCLUDED.text,
+        section = EXCLUDED.section,
+        year = EXCLUDED.year,
+        subsection = EXCLUDED.subsection,
+        source_location = EXCLUDED.source_location,
+        chunk_type = EXCLUDED.chunk_type,
+        table_label = EXCLUDED.table_label,
+        embedding = EXCLUDED.embedding
+"""
+
 
 @dataclass(frozen=True, slots=True)
 class SearchResult:
@@ -32,6 +52,13 @@ class VectorStore(Protocol):
     ) -> None:
         """Insert or update chunks and their embeddings."""
 
+    def replace_all(
+        self,
+        chunks: Sequence[Chunk],
+        embeddings: Sequence[Sequence[float]],
+    ) -> None:
+        """Replace all stored chunks and embeddings with the given data."""
+
     def similarity_search(
         self,
         query_embedding: Sequence[float],
@@ -51,6 +78,14 @@ class VectorStore(Protocol):
         year: int | None = None,
     ) -> list[SearchResult]:
         """Return full-text matches, optionally filtered by metadata."""
+
+    def list_chunks(
+        self,
+        paper_id: str | None = None,
+        year: int | None = None,
+        chunk_type: str | None = None,
+    ) -> list[Chunk]:
+        """List indexed chunks, optionally filtered by metadata."""
 
 
 class PGVectorStore:
@@ -124,10 +159,32 @@ class PGVectorStore:
         embeddings: Sequence[Sequence[float]],
     ) -> None:
         """Insert or update chunks and their embeddings atomically."""
+        rows = self._prepare_rows(chunks, embeddings)
+        if not rows:
+            return
+
+        with self._connection() as connection, connection.cursor() as cursor:
+            cursor.executemany(_UPSERT_CHUNKS_SQL, rows)
+
+    def replace_all(
+        self,
+        chunks: Sequence[Chunk],
+        embeddings: Sequence[Sequence[float]],
+    ) -> None:
+        """Atomically replace every stored chunk and embedding."""
+        rows = self._prepare_rows(chunks, embeddings)
+        with self._connection() as connection, connection.cursor() as cursor:
+            cursor.execute("TRUNCATE TABLE paper_chunks")
+            if rows:
+                cursor.executemany(_UPSERT_CHUNKS_SQL, rows)
+
+    def _prepare_rows(
+        self,
+        chunks: Sequence[Chunk],
+        embeddings: Sequence[Sequence[float]],
+    ) -> list[tuple[object, ...]]:
         if len(chunks) != len(embeddings):
             raise ValueError("Each chunk must have exactly one embedding")
-        if not chunks:
-            return
 
         rows: list[tuple[object, ...]] = []
         for chunk, embedding in zip(chunks, embeddings, strict=True):
@@ -151,30 +208,7 @@ class PGVectorStore:
                     Vector(list(embedding)),
                 )
             )
-
-        with self._connection() as connection, connection.cursor() as cursor:
-            cursor.executemany(
-                """
-                    INSERT INTO paper_chunks (
-                        chunk_id, paper_id, title, text, section, year,
-                        subsection, source_location, chunk_type, table_label,
-                        embedding
-                    )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (chunk_id) DO UPDATE SET
-                        paper_id = EXCLUDED.paper_id,
-                        title = EXCLUDED.title,
-                        text = EXCLUDED.text,
-                        section = EXCLUDED.section,
-                        year = EXCLUDED.year,
-                        subsection = EXCLUDED.subsection,
-                        source_location = EXCLUDED.source_location,
-                        chunk_type = EXCLUDED.chunk_type,
-                        table_label = EXCLUDED.table_label,
-                        embedding = EXCLUDED.embedding
-                    """,
-                rows,
-            )
+        return rows
 
     def similarity_search(
         self,
@@ -301,6 +335,55 @@ class PGVectorStore:
                     table_label=row[9],
                 ),
                 score=float(row[10]),
+            )
+            for row in rows
+        ]
+
+    def list_chunks(
+        self,
+        paper_id: str | None = None,
+        year: int | None = None,
+        chunk_type: str | None = None,
+    ) -> list[Chunk]:
+        """List indexed chunks without loading their embeddings."""
+        conditions: list[str] = []
+        parameters: list[object] = []
+        for column, value in (
+            ("paper_id", paper_id),
+            ("year", year),
+            ("chunk_type", chunk_type),
+        ):
+            if value is not None:
+                conditions.append(f"{column} = %s")
+                parameters.append(value)
+        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+
+        with self._connection() as connection, connection.cursor() as cursor:
+            cursor.execute(
+                f"""
+                    SELECT
+                        chunk_id, paper_id, title, text, section, year,
+                        subsection, source_location, chunk_type, table_label
+                    FROM paper_chunks
+                    {where_clause}
+                    ORDER BY paper_id, chunk_id
+                    """,
+                parameters,
+            )
+            rows = cursor.fetchall()
+
+        return [
+            Chunk(
+                chunk_id=row[0],
+                paper_id=row[1],
+                title=row[2],
+                text=row[3],
+                section=row[4],
+                year=row[5],
+                subsection=row[6],
+                source_location=row[7],
+                chunk_type=row[8],
+                table_label=row[9],
             )
             for row in rows
         ]
