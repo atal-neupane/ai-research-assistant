@@ -14,6 +14,7 @@ os.environ.setdefault(
 django.setup()
 
 from ai_research_assistant.generation.answer import Answer, Citation
+from ai_research_assistant.ingestion.indexing import PaperIngestionError
 from ai_research_assistant.webapp import views
 from ai_research_assistant.webapp.manifest import MANIFEST_FIELDS
 
@@ -57,7 +58,7 @@ def test_dashboard_pages_have_separate_purpose(manifest):
     assert ask.status_code == 200
     assert b"Question" in ask.content
     assert b"Paper manifest" not in ask.content
-    assert b"ask-spinner" in ask.content
+    assert b"loading-spinner" in ask.content
     assert b"Searching papers" in ask.content
 
     assert papers.status_code == 200
@@ -66,7 +67,24 @@ def test_dashboard_pages_have_separate_purpose(manifest):
     assert b"Add paper" in papers.content
 
 
-def test_manifest_can_be_added_edited_and_removed(manifest):
+def test_manifest_form_has_save_loading_state(manifest):
+    response = Client().get("/manifest/add/")
+
+    assert response.status_code == 200
+    assert b"save-paper-button" in response.content
+    assert b"loading-spinner" in response.content
+    assert b"Saving paper" in response.content
+    assert b"data-save-error" in response.content
+    assert b"fetch(manifestForm.action" in response.content
+
+
+def test_manifest_can_be_added_edited_and_removed(manifest, monkeypatch):
+    indexed = []
+    monkeypatch.setattr(
+        views,
+        "index_paper",
+        lambda paper_id, title, date: indexed.append((paper_id, title, date)) or 3,
+    )
     client = Client()
     added = client.post(
         "/manifest/add/",
@@ -82,6 +100,11 @@ def test_manifest_can_be_added_edited_and_removed(manifest):
         },
     )
     assert added.status_code == 302
+    assert indexed == [("2311.17245", "LightGaussian", "2023")]
+
+    with manifest.open(newline="", encoding="utf-8") as source:
+        papers = list(csv.DictReader(source))
+    assert papers[1]["status"] == "indexed"
 
     edited = client.post(
         "/manifest/1/edit/",
@@ -107,6 +130,50 @@ def test_manifest_can_be_added_edited_and_removed(manifest):
     assert deleted.status_code == 302
     with manifest.open(newline="", encoding="utf-8") as source:
         assert len(list(csv.DictReader(source))) == 1
+
+
+def test_failed_paper_indexing_is_reported_and_saved_in_manifest(
+    manifest,
+    monkeypatch,
+):
+    def fail_indexing(*_args):
+        raise PaperIngestionError("Cloudflare is unavailable.")
+
+    monkeypatch.setattr(views, "index_paper", fail_indexing)
+    response = Client().post(
+        "/manifest/add/",
+        {
+            "arxiv_id": "2311.17245",
+            "title": "LightGaussian",
+            "date": "2023",
+            "venue": "NeurIPS",
+            "category": "compression",
+            "code_url": "",
+            "is_thesis_baseline": "yes",
+            "status": "downloaded",
+        },
+    )
+
+    assert response.status_code == 502
+    assert b"Cloudflare is unavailable." in response.content
+    with manifest.open(newline="", encoding="utf-8") as source:
+        papers = list(csv.DictReader(source))
+    assert papers[1]["status"] == "indexing failed"
+
+
+def test_manifest_rejects_non_arxiv_ids(manifest):
+    response = Client().post(
+        "/manifest/add/",
+        {
+            "arxiv_id": "../papers",
+            "title": "Invalid paper",
+            "date": "2023",
+            "is_thesis_baseline": "no",
+        },
+    )
+
+    assert response.status_code == 400
+    assert b"Enter a valid arXiv ID." in response.content
 
 
 def test_query_uses_existing_grounded_answer_pipeline(manifest, monkeypatch):

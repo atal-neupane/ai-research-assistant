@@ -8,6 +8,10 @@ from django.views.decorators.http import require_POST
 
 from ai_research_assistant.cli import ask_question
 from ai_research_assistant.config import Settings
+from ai_research_assistant.ingestion.indexing import (
+    PaperIngestionError,
+    index_paper,
+)
 from ai_research_assistant.webapp.forms import ManifestForm, QueryForm
 from ai_research_assistant.webapp.manifest import (
     ManifestRowNotFound,
@@ -18,7 +22,7 @@ from ai_research_assistant.webapp.manifest import (
 )
 
 NOTICES = {
-    "added": "Paper added to the manifest.",
+    "added": "Paper added and indexed successfully.",
     "updated": "Manifest changes saved.",
     "deleted": "Paper removed from the manifest.",
 }
@@ -55,7 +59,12 @@ def dashboard(request: HttpRequest) -> HttpResponse:
     )
 
 
-def papers(request: HttpRequest, *, error: str | None = None) -> HttpResponse:
+def papers(
+    request: HttpRequest,
+    *,
+    error: str | None = None,
+    status: int = 200,
+) -> HttpResponse:
     """Show the paper manifest and its add-paper action."""
     return render(
         request,
@@ -66,6 +75,7 @@ def papers(request: HttpRequest, *, error: str | None = None) -> HttpResponse:
             "notice": NOTICES.get(request.GET.get("notice", "")),
             "error": error,
         },
+        status=status,
     )
 
 
@@ -125,10 +135,38 @@ def manifest_add(request: HttpRequest) -> HttpResponse:
     form = ManifestForm(request.POST or None)
     if request.method == "POST":
         if form.is_valid():
+            values = form.cleaned_data.copy()
+            values["status"] = "indexing"
             try:
-                add_manifest_row(form.cleaned_data)
+                row_index = add_manifest_row(values)
             except (OSError, csv.Error, ValueError) as error:
                 return _manifest_form(request, form, "Add paper", str(error), 500)
+
+            try:
+                index_paper(
+                    values["arxiv_id"],
+                    values["title"],
+                    values["date"],
+                )
+                values["status"] = "indexed"
+                update_manifest_row(row_index, values)
+            except PaperIngestionError as error:
+                values["status"] = "indexing failed"
+                try:
+                    update_manifest_row(row_index, values)
+                except (OSError, csv.Error, ValueError) as status_error:
+                    error = PaperIngestionError(
+                        f"{error} The manifest status could not be updated: "
+                        f"{status_error}"
+                    )
+                return papers(request, error=str(error), status=502)
+            except (OSError, csv.Error, ValueError) as error:
+                return papers(
+                    request,
+                    error=f"Paper was indexed, but its manifest status could not "
+                    f"be updated: {error}",
+                    status=500,
+                )
             return redirect("/?notice=added")
         return _manifest_form(request, form, "Add paper", status=400)
     return _manifest_form(request, form, "Add paper")

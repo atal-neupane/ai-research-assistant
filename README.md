@@ -55,13 +55,15 @@ uv run python manage.py runserver
 
 Open <http://127.0.0.1:8000/> for the workspace overview. The dashboard has
 separate pages for asking questions (`/ask/`) and managing paper metadata
-(`/papers/`). The papers page adds, edits, and removes entries in
-`manifest.csv`; register paper details there, then use the existing ingestion
-workflow to discover and index them. It does not upload PDF files. Querying
-uses the same hybrid retrieval and citation-checked answer generation as the
-CLI, so the collection must be indexed and the Cloudflare and database settings
-above must be present in `.env`. Manifest edits are written back to the
-configured manifest file.
+(`/papers/`). Adding a paper downloads its arXiv LaTeX source, parses and chunks
+it, creates Cloudflare embeddings, and upserts the chunks into PGVector. The
+paper's manifest status changes to `indexed` after success; if indexing fails,
+the paper remains in the manifest with an error message and `indexing failed`
+status. Adding a paper requires the Cloudflare and database settings above in
+`.env`. The papers page also supports editing and removing manifest entries;
+editing existing metadata does not reindex the paper. PDF upload is not
+supported. Querying uses the same hybrid retrieval and citation-checked answer
+generation as the CLI.
 
 ## Deploying to Heroku
 

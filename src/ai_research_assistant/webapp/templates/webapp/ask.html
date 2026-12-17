@@ -39,7 +39,7 @@
     </details>
     <div class="alert error" role="alert" data-query-error hidden></div>
     <button class="button button-primary ask-button" type="submit">
-      <span class="ask-spinner" aria-hidden="true" hidden></span>
+      <span class="loading-spinner" aria-hidden="true" hidden></span>
       <span class="ask-button-label">Ask question</span>
     </button>
     <p class="sr-only" role="status" aria-live="polite" data-query-status></p>
@@ -89,7 +89,7 @@
       requestError.textContent = "";
       queryButton.disabled = true;
       queryButton.setAttribute("aria-busy", "true");
-      queryButton.querySelector(".ask-spinner").hidden = false;
+      queryButton.querySelector(".loading-spinner").hidden = false;
       queryButton.querySelector(".ask-button-label").textContent = "Searching papers…";
       queryForm.querySelector("[data-query-status]").textContent =
         "Searching your papers. Please wait.";
@@ -116,7 +116,7 @@
       } catch (error) {
         queryButton.disabled = false;
         queryButton.removeAttribute("aria-busy");
-        queryButton.querySelector(".ask-spinner").hidden = true;
+        queryButton.querySelector(".loading-spinner").hidden = true;
         queryButton.querySelector(".ask-button-label").textContent = "Ask question";
         const requestError = queryForm.querySelector("[data-query-error]");
         requestError.textContent = error.message;
