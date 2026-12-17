@@ -13,31 +13,20 @@
     <aside class="sidebar">
       <a class="brand" href="{% url 'webapp:dashboard' %}">
         <span class="brand-mark">P</span>
-        <span>papertrail<small>RESEARCH WORKSPACE</small></span>
+        <span>Papertrail</span>
       </a>
-      <div class="side-label">WORKSPACE</div>
       <a class="nav-link{% if selected_page == 'overview' %} active{% endif %}" href="{% url 'webapp:dashboard' %}">
-        <span class="nav-icon">⌂</span> Overview
+        Overview
       </a>
       <a class="nav-link{% if selected_page == 'ask' %} active{% endif %}" href="{% url 'webapp:ask' %}">
-        <span class="nav-icon">✳</span> Ask a question
+        Ask a question
       </a>
       <a class="nav-link{% if selected_page == 'papers' %} active{% endif %}" href="{% url 'webapp:papers' %}">
-        <span class="nav-icon">▤</span> Papers &amp; manifest
+        Papers
       </a>
-      <div class="sidebar-note">
-        <span class="status-dot"></span>
-        <span>Grounded in your collection<small>Answers include passage citations</small></span>
-      </div>
-      <div class="sidebar-footer">3D GAUSSIAN SPLATTING<br>COMPRESSION RESEARCH</div>
     </aside>
     <main class="main">
-      <header class="topbar">
-        <span class="breadcrumb">Research workspace <span>/</span> {% block breadcrumb %}Overview{% endblock %}</span>
-        <span class="topbar-status"><i></i> Local workspace</span>
-      </header>
       {% block content %}{% endblock %}
-      <footer class="page-footer">Answers are generated from indexed papers and include verified source passages.</footer>
     </main>
   </div>
 </body>

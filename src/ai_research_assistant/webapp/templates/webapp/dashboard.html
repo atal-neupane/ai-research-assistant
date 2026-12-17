@@ -3,68 +3,45 @@
 {% block content %}
 <section class="page-heading">
   <div>
-    <div class="eyebrow">YOUR RESEARCH, IN ONE PLACE</div>
-    <h1>Research overview</h1>
-    <p>A clear view of your paper library and research workflow.</p>
+    <h1>Overview</h1>
+    <p>Your research collection at a glance.</p>
   </div>
-  <a class="button button-primary" href="{% url 'webapp:ask' %}"><span>✳</span> Ask your papers</a>
+  <a class="button button-primary" href="{% url 'webapp:ask' %}">Ask a question</a>
 </section>
 
 {% if notice %}<div class="alert success" role="status">{{ notice }}</div>{% endif %}
 {% if manifest_error %}<div class="alert error" role="alert">Could not read the manifest: {{ manifest_error }}</div>{% endif %}
 
-<section class="stats-grid overview-stats" aria-label="Collection summary">
+<section class="summary-grid" aria-label="Collection summary">
   <article class="stat-card">
-    <div class="stat-top"><span>IN YOUR COLLECTION</span><span class="stat-icon">▤</span></div>
-    <strong>{{ papers|length }}</strong><span class="stat-caption">papers in the manifest</span>
-  </article>
-  <article class="stat-card">
-    <div class="stat-top"><span>READY TO QUERY</span><span class="stat-icon">✓</span></div>
-    <strong>{{ indexed_count }}</strong><span class="stat-caption">papers marked as indexed</span>
+    <strong>{{ papers|length }}</strong><span class="stat-caption">papers</span>
   </article>
   <article class="stat-card">
-    <div class="stat-top"><span>RESEARCH ASSISTANT</span><span class="stat-icon">✳</span></div>
-    <strong>Evidence-first</strong><span class="stat-caption">answers with source passages</span>
-  </article>
-</section>
-
-<section class="overview-grid">
-  <article class="panel workflow-card">
-    <span class="workflow-icon">✳</span>
-    <div class="eyebrow">ASK YOUR PAPERS</div>
-    <h2>Get evidence-backed answers</h2>
-    <p>Ask a research question, narrow it by paper or section, and review cited passages.</p>
-    <a class="text-action" href="{% url 'webapp:ask' %}">Go to question &amp; answer <span>→</span></a>
-  </article>
-  <article class="panel workflow-card">
-    <span class="workflow-icon">▤</span>
-    <div class="eyebrow">PAPER LIBRARY</div>
-    <h2>Manage your manifest</h2>
-    <p>Keep paper metadata and indexing status organized in your research collection.</p>
-    <a class="text-action" href="{% url 'webapp:papers' %}">Open papers &amp; manifest <span>→</span></a>
+    <strong>{{ indexed_count }}</strong><span class="stat-caption">indexed</span>
   </article>
 </section>
 
 <section class="panel recent-panel">
   <div class="section-heading">
-    <div>
-      <div class="eyebrow">RECENTLY IN YOUR LIBRARY</div>
-      <h2>Paper collection <span class="count-pill">{{ papers|length }}</span></h2>
-    </div>
-    <a class="button button-secondary compact" href="{% url 'webapp:papers' %}">View manifest <span>→</span></a>
+    <h2>Your papers</h2>
   </div>
   {% if papers %}
     <div class="recent-list">
-      {% for paper in papers|slice:":4" %}
+      {% for paper in papers|slice:":5" %}
       <div class="recent-paper">
-        <span class="paper-icon">▤</span>
         <span class="recent-paper-title"><strong>{{ paper.title }}</strong><small>{{ paper.arxiv_id }}{% if paper.date %} · {{ paper.date }}{% endif %}</small></span>
         <span class="status-pill"><i></i>{{ paper.status|default:"Not indexed" }}</span>
+        <div class="recent-actions">
+          <a class="text-action" href="{% url 'webapp:manifest_edit' forloop.counter0 %}">Edit</a>
+          <form method="post" action="{% url 'webapp:manifest_delete' forloop.counter0 %}" onsubmit="return confirm('Remove this paper from the manifest?');">
+            {% csrf_token %}<button class="text-action danger-action" type="submit">Remove</button>
+          </form>
+        </div>
       </div>
       {% endfor %}
     </div>
   {% else %}
-    <div class="empty-state"><span>▤</span><h3>Your collection is ready to grow</h3><p>Add a paper to your manifest to get started.</p><a class="button button-primary" href="{% url 'webapp:manifest_add' %}">Add a paper</a></div>
+    <div class="empty-state"><p>No papers have been added yet.</p><a class="text-action" href="{% url 'webapp:papers' %}">Manage papers</a></div>
   {% endif %}
 </section>
 {% endblock %}

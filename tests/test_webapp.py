@@ -47,18 +47,23 @@ def test_dashboard_pages_have_separate_purpose(manifest):
     papers = client.get("/papers/")
 
     assert overview.status_code == 200
-    assert b"Research overview" in overview.content
+    assert b"Overview" in overview.content
     assert b"Gaussian Splatting" in overview.content
-    assert b"What would you like to know?" not in overview.content
+    assert b"Edit" in overview.content
+    assert b"Remove" in overview.content
+    assert b"View all" not in overview.content
+    assert b"Question" not in overview.content
 
     assert ask.status_code == 200
-    assert b"What would you like to know?" in ask.content
+    assert b"Question" in ask.content
     assert b"Paper manifest" not in ask.content
+    assert b"ask-spinner" in ask.content
+    assert b"Searching papers" in ask.content
 
     assert papers.status_code == 200
     assert b"Paper manifest" in papers.content
     assert b"Gaussian Splatting" in papers.content
-    assert b"Enter paper details" in papers.content
+    assert b"Add paper" in papers.content
 
 
 def test_manifest_can_be_added_edited_and_removed(manifest):
