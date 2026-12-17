@@ -24,14 +24,7 @@ NOTICES = {
 }
 
 
-def dashboard(
-    request: HttpRequest,
-    *,
-    query_form: QueryForm | None = None,
-    answer=None,
-    query_error: str | None = None,
-) -> HttpResponse:
-    """Show the paper collection and research question form."""
+def _manifest_context() -> dict[str, object]:
     manifest_error = None
     headers: list[str] = []
     papers: list[dict[str, str]] = []
@@ -39,18 +32,59 @@ def dashboard(
         headers, papers = load_manifest()
     except (OSError, csv.Error, ValueError) as error:
         manifest_error = str(error)
+    return {
+        "headers": headers,
+        "papers": papers,
+        "manifest_error": manifest_error,
+        "indexed_count": sum(
+            paper.get("status", "").lower() == "indexed" for paper in papers
+        ),
+    }
 
+
+def dashboard(request: HttpRequest) -> HttpResponse:
+    """Show the research workspace overview."""
     return render(
         request,
         "webapp/dashboard.html",
         {
-            "headers": headers,
-            "papers": papers,
-            "manifest_error": manifest_error,
+            **_manifest_context(),
+            "selected_page": "overview",
+            "notice": NOTICES.get(request.GET.get("notice", "")),
+        },
+    )
+
+
+def papers(request: HttpRequest, *, error: str | None = None) -> HttpResponse:
+    """Show the paper manifest and its add-paper action."""
+    return render(
+        request,
+        "webapp/papers.html",
+        {
+            **_manifest_context(),
+            "selected_page": "papers",
+            "notice": NOTICES.get(request.GET.get("notice", "")),
+            "error": error,
+        },
+    )
+
+
+def ask_page(
+    request: HttpRequest,
+    *,
+    query_form: QueryForm | None = None,
+    answer=None,
+    query_error: str | None = None,
+) -> HttpResponse:
+    """Show the research question form and any grounded response."""
+    return render(
+        request,
+        "webapp/ask.html",
+        {
             "query_form": query_form or QueryForm(),
             "answer": answer,
             "query_error": query_error,
-            "notice": NOTICES.get(request.GET.get("notice", "")),
+            "selected_page": "ask",
         },
     )
 
@@ -60,7 +94,7 @@ def query(request: HttpRequest) -> HttpResponse:
     """Answer a question using the existing grounded retrieval pipeline."""
     form = QueryForm(request.POST)
     if not form.is_valid():
-        return dashboard(request, query_form=form)
+        return ask_page(request, query_form=form)
 
     values = form.cleaned_data
     try:
@@ -73,13 +107,13 @@ def query(request: HttpRequest) -> HttpResponse:
             year=values["year"],
         )
     except (RuntimeError, ValueError) as error:
-        return dashboard(
+        return ask_page(
             request,
             query_form=form,
             query_error=str(error),
         )
 
-    return dashboard(
+    return ask_page(
         request,
         query_form=QueryForm(initial={"question": values["question"]}),
         answer=answer,
@@ -132,7 +166,7 @@ def manifest_delete(request: HttpRequest, row_index: int) -> HttpResponse:
     except ManifestRowNotFound as error:
         raise Http404("Paper not found.") from error
     except (OSError, csv.Error, ValueError) as error:
-        return dashboard(request, query_error=f"Could not update manifest: {error}")
+        return papers(request, error=f"Could not update manifest: {error}")
     return redirect("/?notice=deleted")
 
 
@@ -146,6 +180,11 @@ def _manifest_form(
     return render(
         request,
         "webapp/manifest_form.html",
-        {"form": form, "title": title, "error": error},
+        {
+            "form": form,
+            "title": title,
+            "error": error,
+            "selected_page": "papers",
+        },
         status=status,
     )

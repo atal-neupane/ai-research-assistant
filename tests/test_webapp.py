@@ -40,13 +40,25 @@ def manifest(tmp_path, monkeypatch):
     return path
 
 
-def test_dashboard_lists_manifest_and_query_form(manifest):
-    response = Client().get("/")
+def test_dashboard_pages_have_separate_purpose(manifest):
+    client = Client()
+    overview = client.get("/")
+    ask = client.get("/ask/")
+    papers = client.get("/papers/")
 
-    assert response.status_code == 200
-    assert b"Gaussian Splatting" in response.content
-    assert b"Ask your papers" in response.content
-    assert b"Paper manifest" in response.content
+    assert overview.status_code == 200
+    assert b"Research overview" in overview.content
+    assert b"Gaussian Splatting" in overview.content
+    assert b"What would you like to know?" not in overview.content
+
+    assert ask.status_code == 200
+    assert b"What would you like to know?" in ask.content
+    assert b"Paper manifest" not in ask.content
+
+    assert papers.status_code == 200
+    assert b"Paper manifest" in papers.content
+    assert b"Gaussian Splatting" in papers.content
+    assert b"Enter paper details" in papers.content
 
 
 def test_manifest_can_be_added_edited_and_removed(manifest):

@@ -1,0 +1,62 @@
+{% extends "webapp/base.html" %}
+{% block title %}Papers &amp; manifest · Papertrail{% endblock %}
+{% block breadcrumb %}Papers &amp; manifest{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <div class="eyebrow">DOCUMENT INTAKE</div>
+    <h1>Papers &amp; manifest</h1>
+    <p>Register papers and manage the metadata used by your research collection.</p>
+  </div>
+  <a class="button button-primary" href="{% url 'webapp:manifest_add' %}"><span>＋</span> Add a paper</a>
+</section>
+
+{% if notice %}<div class="alert success" role="status">{{ notice }}</div>{% endif %}
+{% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+{% if manifest_error %}<div class="alert error" role="alert">Could not read the manifest: {{ manifest_error }}</div>{% endif %}
+
+<section class="panel intake-card">
+  <div class="intake-symbol">＋</div>
+  <div class="intake-copy">
+    <div class="eyebrow">ADD TO YOUR COLLECTION</div>
+    <h2>Register a research paper</h2>
+    <p>Add the paper details to your manifest. The existing ingestion workflow uses this manifest to discover and index papers.</p>
+  </div>
+  <a class="button button-secondary" href="{% url 'webapp:manifest_add' %}">Enter paper details <span>→</span></a>
+</section>
+
+<section class="panel collection-panel">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">YOUR LIBRARY</div>
+      <h2>Paper manifest <span class="count-pill">{{ papers|length }}</span></h2>
+      <p>Review and update papers included in your research collection.</p>
+    </div>
+  </div>
+  {% if papers %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>PAPER</th><th>YEAR</th><th>VENUE</th><th>CATEGORY</th><th>STATUS</th><th></th></tr></thead>
+      <tbody>
+      {% for paper in papers %}
+        <tr>
+          <td class="paper-cell"><span class="paper-icon">▤</span><span><strong>{{ paper.title }}</strong><small>{{ paper.arxiv_id }}</small></span></td>
+          <td>{{ paper.date|default:"—" }}</td><td>{{ paper.venue|default:"—" }}</td>
+          <td><span class="category-pill">{{ paper.category|default:"Uncategorized" }}</span></td>
+          <td><span class="status-pill"><i></i>{{ paper.status|default:"Not indexed" }}</span></td>
+          <td class="row-actions">
+            <a class="text-action" href="{% url 'webapp:manifest_edit' forloop.counter0 %}">Edit</a>
+            <form method="post" action="{% url 'webapp:manifest_delete' forloop.counter0 %}" onsubmit="return confirm('Remove this paper from the manifest?');">
+              {% csrf_token %}<button class="text-action danger-action" type="submit">Remove</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif not manifest_error %}
+    <div class="empty-state"><span>▤</span><h3>No papers yet</h3><p>Add a paper to start building your research collection.</p><a class="button button-primary" href="{% url 'webapp:manifest_add' %}">Add a paper</a></div>
+  {% endif %}
+</section>
+{% endblock %}
