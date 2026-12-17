@@ -16,14 +16,14 @@
         <span>papertrail<small>RESEARCH WORKSPACE</small></span>
       </a>
       <div class="side-label">WORKSPACE</div>
-      <a class="nav-link active" href="{% url 'webapp:dashboard' %}">
+      <a class="nav-link{% if selected_page == 'overview' %} active{% endif %}" href="{% url 'webapp:dashboard' %}">
         <span class="nav-icon">⌂</span> Overview
       </a>
-      <a class="nav-link" href="{% url 'webapp:dashboard' %}#ask">
+      <a class="nav-link{% if selected_page == 'ask' %} active{% endif %}" href="{% url 'webapp:ask' %}">
         <span class="nav-icon">✳</span> Ask a question
       </a>
-      <a class="nav-link" href="{% url 'webapp:dashboard' %}#papers">
-        <span class="nav-icon">▤</span> Paper manifest
+      <a class="nav-link{% if selected_page == 'papers' %} active{% endif %}" href="{% url 'webapp:papers' %}">
+        <span class="nav-icon">▤</span> Papers &amp; manifest
       </a>
       <div class="sidebar-note">
         <span class="status-dot"></span>

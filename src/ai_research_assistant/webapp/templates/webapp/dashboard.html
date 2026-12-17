@@ -1,129 +1,70 @@
 {% extends "webapp/base.html" %}
-{% block title %}Research workspace · Papertrail{% endblock %}
+{% block title %}Overview · Papertrail{% endblock %}
 {% block content %}
 <section class="page-heading">
   <div>
     <div class="eyebrow">YOUR RESEARCH, IN ONE PLACE</div>
-    <h1>Research workspace</h1>
-    <p>Explore your paper collection and get evidence-backed answers.</p>
+    <h1>Research overview</h1>
+    <p>A clear view of your paper library and research workflow.</p>
   </div>
-  <a class="button button-secondary" href="{% url 'webapp:manifest_add' %}"><span>＋</span> Add a paper</a>
+  <a class="button button-primary" href="{% url 'webapp:ask' %}"><span>✳</span> Ask your papers</a>
 </section>
 
 {% if notice %}<div class="alert success" role="status">{{ notice }}</div>{% endif %}
-{% if query_error %}<div class="alert error" role="alert">{{ query_error }}</div>{% endif %}
+{% if manifest_error %}<div class="alert error" role="alert">Could not read the manifest: {{ manifest_error }}</div>{% endif %}
 
-<section class="stats-grid" aria-label="Collection summary">
+<section class="stats-grid overview-stats" aria-label="Collection summary">
   <article class="stat-card">
-    <div class="stat-top"><span>COLLECTION</span><span class="stat-icon">▤</span></div>
-    <strong>{{ papers|length }}</strong><span class="stat-caption">papers in manifest</span>
+    <div class="stat-top"><span>IN YOUR COLLECTION</span><span class="stat-icon">▤</span></div>
+    <strong>{{ papers|length }}</strong><span class="stat-caption">papers in the manifest</span>
   </article>
   <article class="stat-card">
-    <div class="stat-top"><span>ANSWER QUALITY</span><span class="stat-icon">✳</span></div>
-    <strong>Evidence-first</strong><span class="stat-caption">verified passage citations</span>
+    <div class="stat-top"><span>READY TO QUERY</span><span class="stat-icon">✓</span></div>
+    <strong>{{ indexed_count }}</strong><span class="stat-caption">papers marked as indexed</span>
   </article>
   <article class="stat-card">
-    <div class="stat-top"><span>RETRIEVAL</span><span class="stat-icon">⌕</span></div>
-    <strong>Hybrid search</strong><span class="stat-caption">semantic + full-text retrieval</span>
+    <div class="stat-top"><span>RESEARCH ASSISTANT</span><span class="stat-icon">✳</span></div>
+    <strong>Evidence-first</strong><span class="stat-caption">answers with source passages</span>
   </article>
 </section>
 
-<section class="panel query-panel" id="ask">
+<section class="overview-grid">
+  <article class="panel workflow-card">
+    <span class="workflow-icon">✳</span>
+    <div class="eyebrow">ASK YOUR PAPERS</div>
+    <h2>Get evidence-backed answers</h2>
+    <p>Ask a research question, narrow it by paper or section, and review cited passages.</p>
+    <a class="text-action" href="{% url 'webapp:ask' %}">Go to question &amp; answer <span>→</span></a>
+  </article>
+  <article class="panel workflow-card">
+    <span class="workflow-icon">▤</span>
+    <div class="eyebrow">PAPER LIBRARY</div>
+    <h2>Manage your manifest</h2>
+    <p>Keep paper metadata and indexing status organized in your research collection.</p>
+    <a class="text-action" href="{% url 'webapp:papers' %}">Open papers &amp; manifest <span>→</span></a>
+  </article>
+</section>
+
+<section class="panel recent-panel">
   <div class="section-heading">
     <div>
-      <div class="eyebrow">RESEARCH ASSISTANT</div>
-      <h2>Ask your papers</h2>
-      <p>Answers are grounded in retrieved passages, with quotes you can verify.</p>
+      <div class="eyebrow">RECENTLY IN YOUR LIBRARY</div>
+      <h2>Paper collection <span class="count-pill">{{ papers|length }}</span></h2>
     </div>
-    <span class="ai-badge"><i></i> GROUNDED Q&amp;A</span>
+    <a class="button button-secondary compact" href="{% url 'webapp:papers' %}">View manifest <span>→</span></a>
   </div>
-  <form method="post" action="{% url 'webapp:query' %}" class="query-form">
-    {% csrf_token %}
-    <label class="sr-only" for="{{ query_form.question.id_for_label }}">Your research question</label>
-    {{ query_form.question }}
-    {% if query_form.question.errors %}<div class="field-error">{{ query_form.question.errors }}</div>{% endif %}
-    <div class="filter-row">
-      <div class="filter-field">
-        <label for="{{ query_form.paper_id.id_for_label }}">PAPER</label>
-        {{ query_form.paper_id }}
+  {% if papers %}
+    <div class="recent-list">
+      {% for paper in papers|slice:":4" %}
+      <div class="recent-paper">
+        <span class="paper-icon">▤</span>
+        <span class="recent-paper-title"><strong>{{ paper.title }}</strong><small>{{ paper.arxiv_id }}{% if paper.date %} · {{ paper.date }}{% endif %}</small></span>
+        <span class="status-pill"><i></i>{{ paper.status|default:"Not indexed" }}</span>
       </div>
-      <div class="filter-field">
-        <label for="{{ query_form.section.id_for_label }}">SECTION</label>
-        {{ query_form.section }}
-      </div>
-      <div class="filter-field short">
-        <label for="{{ query_form.year.id_for_label }}">YEAR</label>
-        {{ query_form.year }}
-      </div>
-      <div class="filter-field short">
-        <label for="{{ query_form.k.id_for_label }}">PASSAGES</label>
-        {{ query_form.k }}
-      </div>
-      <button class="button button-primary ask-button" type="submit"><span>✳</span> Ask question <b>→</b></button>
-    </div>
-    {% if query_form.non_field_errors %}<div class="field-error">{{ query_form.non_field_errors }}</div>{% endif %}
-    {% for field in query_form %}{% if field.errors and field.name != "question" %}<div class="field-error">{{ field.label }}: {{ field.errors }}</div>{% endif %}{% endfor %}
-  </form>
-</section>
-
-{% if answer %}
-<section class="panel answer-panel" aria-live="polite">
-  <div class="section-heading answer-heading">
-    <div><div class="eyebrow">GROUNDED RESPONSE</div><h2>Your answer</h2></div>
-    <span class="confidence">{{ answer.confidence }} confidence</span>
-  </div>
-  {% if answer.abstained %}<div class="abstention-tag">Insufficient evidence</div>{% endif %}
-  <p class="answer-text">{{ answer.answer }}</p>
-  {% if answer.citations %}
-  <div class="citations-heading">SOURCES <span>{{ answer.citations|length }}</span></div>
-  <div class="citation-list">
-    {% for citation in answer.citations %}
-    <article class="citation">
-      <div class="citation-meta"><span class="citation-id">{{ citation.paper_id }}</span><span>{{ citation.section }}</span></div>
-      <h3>{{ citation.title }}</h3>
-      <blockquote>“{{ citation.quote }}”</blockquote>
-    </article>
-    {% endfor %}
-  </div>
-  {% endif %}
-</section>
-{% endif %}
-
-<section class="panel collection-panel" id="papers">
-  <div class="section-heading">
-    <div>
-      <div class="eyebrow">YOUR LIBRARY</div>
-      <h2>Paper manifest <span class="count-pill">{{ papers|length }}</span></h2>
-      <p>Manage the papers included in your research collection.</p>
-    </div>
-    <a class="button button-secondary compact" href="{% url 'webapp:manifest_add' %}">＋ Add paper</a>
-  </div>
-  {% if manifest_error %}
-    <div class="alert error" role="alert">Could not read the manifest: {{ manifest_error }}</div>
-  {% elif papers %}
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>PAPER</th><th>YEAR</th><th>VENUE</th><th>CATEGORY</th><th>STATUS</th><th></th></tr></thead>
-      <tbody>
-      {% for paper in papers %}
-        <tr>
-          <td class="paper-cell"><span class="paper-icon">▤</span><span><strong>{{ paper.title }}</strong><small>{{ paper.arxiv_id }}</small></span></td>
-          <td>{{ paper.date }}</td><td>{{ paper.venue|default:"—" }}</td>
-          <td><span class="category-pill">{{ paper.category|default:"Uncategorized" }}</span></td>
-          <td><span class="status-pill"><i></i>{{ paper.status|default:"Not indexed" }}</span></td>
-          <td class="row-actions">
-            <a class="text-action" href="{% url 'webapp:manifest_edit' forloop.counter0 %}">Edit</a>
-            <form method="post" action="{% url 'webapp:manifest_delete' forloop.counter0 %}" onsubmit="return confirm('Remove this paper from the manifest?');">
-              {% csrf_token %}<button class="text-action danger-action" type="submit">Remove</button>
-            </form>
-          </td>
-        </tr>
       {% endfor %}
-      </tbody>
-    </table>
-  </div>
+    </div>
   {% else %}
-    <div class="empty-state"><span>▤</span><h3>No papers yet</h3><p>Add a paper to start building your research collection.</p></div>
+    <div class="empty-state"><span>▤</span><h3>Your collection is ready to grow</h3><p>Add a paper to your manifest to get started.</p><a class="button button-primary" href="{% url 'webapp:manifest_add' %}">Add a paper</a></div>
   {% endif %}
 </section>
 {% endblock %}

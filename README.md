@@ -53,11 +53,15 @@ uv sync
 uv run python manage.py runserver
 ```
 
-Open <http://127.0.0.1:8000/> to ask questions about indexed papers and add,
-edit, or remove papers in `manifest.csv`. Querying uses the same hybrid
-retrieval and citation-checked answer generation as the CLI, so the collection
-must be indexed and the Cloudflare and database settings above must be present
-in `.env`. Manifest edits are written back to the configured manifest file.
+Open <http://127.0.0.1:8000/> for the workspace overview. The dashboard has
+separate pages for asking questions (`/ask/`) and managing paper metadata
+(`/papers/`). The papers page adds, edits, and removes entries in
+`manifest.csv`; register paper details there, then use the existing ingestion
+workflow to discover and index them. It does not upload PDF files. Querying
+uses the same hybrid retrieval and citation-checked answer generation as the
+CLI, so the collection must be indexed and the Cloudflare and database settings
+above must be present in `.env`. Manifest edits are written back to the
+configured manifest file.
 
 ## Deploying to Heroku
 

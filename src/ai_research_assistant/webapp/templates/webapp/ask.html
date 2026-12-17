@@ -1,0 +1,75 @@
+{% extends "webapp/base.html" %}
+{% block title %}Ask a question · Papertrail{% endblock %}
+{% block breadcrumb %}Ask a question{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <div class="eyebrow">RESEARCH ASSISTANT</div>
+    <h1>Ask your papers</h1>
+    <p>Get answers grounded in your indexed collection, with passages you can verify.</p>
+  </div>
+  <span class="ai-badge"><i></i> GROUNDED Q&amp;A</span>
+</section>
+
+{% if query_error %}<div class="alert error" role="alert">{{ query_error }}</div>{% endif %}
+
+<section class="panel query-panel">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">YOUR QUESTION</div>
+      <h2>What would you like to know?</h2>
+      <p>Use filters to focus your search on a paper, section, or year.</p>
+    </div>
+  </div>
+  <form method="post" action="{% url 'webapp:query' %}" class="query-form">
+    {% csrf_token %}
+    <label class="sr-only" for="{{ query_form.question.id_for_label }}">Your research question</label>
+    {{ query_form.question }}
+    {% if query_form.question.errors %}<div class="field-error">{{ query_form.question.errors }}</div>{% endif %}
+    <div class="filter-row">
+      <div class="filter-field">
+        <label for="{{ query_form.paper_id.id_for_label }}">PAPER ID</label>
+        {{ query_form.paper_id }}
+      </div>
+      <div class="filter-field">
+        <label for="{{ query_form.section.id_for_label }}">SECTION</label>
+        {{ query_form.section }}
+      </div>
+      <div class="filter-field short">
+        <label for="{{ query_form.year.id_for_label }}">YEAR</label>
+        {{ query_form.year }}
+      </div>
+      <div class="filter-field short">
+        <label for="{{ query_form.k.id_for_label }}">PASSAGES</label>
+        {{ query_form.k }}
+      </div>
+      <button class="button button-primary ask-button" type="submit"><span>✳</span> Ask question <b>→</b></button>
+    </div>
+    {% if query_form.non_field_errors %}<div class="field-error">{{ query_form.non_field_errors }}</div>{% endif %}
+    {% for field in query_form %}{% if field.errors and field.name != "question" %}<div class="field-error">{{ field.label }}: {{ field.errors }}</div>{% endif %}{% endfor %}
+  </form>
+</section>
+
+{% if answer %}
+<section class="panel answer-panel" aria-live="polite">
+  <div class="section-heading answer-heading">
+    <div><div class="eyebrow">GROUNDED RESPONSE</div><h2>Your answer</h2></div>
+    <span class="confidence">{{ answer.confidence }} confidence</span>
+  </div>
+  {% if answer.abstained %}<div class="abstention-tag">Insufficient evidence</div>{% endif %}
+  <p class="answer-text">{{ answer.answer }}</p>
+  {% if answer.citations %}
+  <div class="citations-heading">SOURCES <span>{{ answer.citations|length }}</span></div>
+  <div class="citation-list">
+    {% for citation in answer.citations %}
+    <article class="citation">
+      <div class="citation-meta"><span class="citation-id">{{ citation.paper_id }}</span><span>{{ citation.section }}</span></div>
+      <h3>{{ citation.title }}</h3>
+      <blockquote>“{{ citation.quote }}”</blockquote>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

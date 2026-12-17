@@ -8,6 +8,8 @@ app_name = "webapp"
 
 app_urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("papers/", views.papers, name="papers"),
+    path("ask/", views.ask_page, name="ask"),
     path("query/", views.query, name="query"),
     path("manifest/add/", views.manifest_add, name="manifest_add"),
     path("manifest/<int:row_index>/edit/", views.manifest_edit, name="manifest_edit"),
