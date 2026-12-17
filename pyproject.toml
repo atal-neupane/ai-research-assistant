@@ -11,10 +11,12 @@ dependencies = [
     "arxiv>=4.0.2",
     "arxiv-to-prompt>=0.16.0",
     "django>=5.2,<7",
+    "gunicorn>=23,<24",
     "latex2json",
     "pgvector>=0.4",
     "psycopg[binary]>=3.2",
     "python-dotenv>=1.2.4",
+    "whitenoise>=6.9,<7",
 ]
 
 [project.scripts]

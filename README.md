@@ -58,3 +58,45 @@ edit, or remove papers in `manifest.csv`. Querying uses the same hybrid
 retrieval and citation-checked answer generation as the CLI, so the collection
 must be indexed and the Cloudflare and database settings above must be present
 in `.env`. Manifest edits are written back to the configured manifest file.
+
+## Deploying to Heroku
+
+The app is configured for Heroku's Python buildpack. Create a Heroku app and
+attach a PostgreSQL database that supports the `vector` extension (database
+plans may incur charges):
+
+```bash
+heroku login
+heroku create YOUR_APP_NAME
+```
+
+Set the app's config vars, replacing the host and credentials with your own.
+Generate a unique Django secret key and keep it private:
+
+```bash
+heroku config:set \
+  DJANGO_DEBUG=false \
+  DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(50))')" \
+  DJANGO_ALLOWED_HOSTS=YOUR_APP_NAME.herokuapp.com \
+  CLOUDFLARE_ACCOUNT_ID=your-cloudflare-account-id \
+  CLOUDFLARE_API_TOKEN=your-cloudflare-api-token
+```
+
+Configure `DATABASE_URL` with the connection URL for that PostgreSQL database.
+The app's data must be indexed in that database before question answering will
+work. `data/` is git-ignored, so run parsing and indexing from a machine that
+has the source data, with `DATABASE_URL` and the Cloudflare credentials set to
+the production values. The indexer creates the vector extension and tables.
+
+Deploy the current branch and open the app:
+
+```bash
+heroku git:remote -a YOUR_APP_NAME
+git push heroku HEAD:main
+heroku open
+```
+
+Heroku runs the Django app with Gunicorn and serves collected static files with
+WhiteNoise. The app's manifest is currently a CSV file in the slug; edits to it
+are ephemeral and can be lost when Heroku restarts or replaces a dyno. Use a
+persistent store before relying on manifest edits in production.
