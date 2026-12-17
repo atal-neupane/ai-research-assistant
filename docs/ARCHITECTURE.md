@@ -137,8 +137,9 @@ to scope a run.
 - Run the Django app with `uv run python manage.py runserver`.
 - The dashboard submits questions to the existing hybrid retrieval and
   citation-validated answer pipeline.
-- Add, edit, or remove papers through the dashboard; changes are written
-  atomically to the configured CSV manifest.
+- Adding a paper downloads its arXiv LaTeX source, parses and chunks it, embeds
+  the chunks, and upserts them into PGVector before marking the manifest row
+  indexed. Editing or removing papers updates the CSV manifest only.
 
 ## MVP Implementation Order
 

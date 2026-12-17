@@ -21,10 +21,72 @@
       {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
     </div>
     {% endfor %}
+    <div class="alert error" role="alert" data-save-error hidden></div>
     <div class="form-actions">
       <a class="button button-secondary" href="{% url 'webapp:dashboard' %}">Cancel</a>
-      <button class="button button-primary" type="submit">Save paper <span>→</span></button>
+      <button class="button button-primary save-paper-button" type="submit">
+        <span class="loading-spinner" aria-hidden="true" hidden></span>
+        <span class="save-paper-label">Save paper</span>
+      </button>
     </div>
+    <p class="sr-only" role="status" aria-live="polite" data-save-status></p>
   </form>
 </section>
+<script>
+  const manifestMain = document.querySelector(".main");
+
+  function connectManifestForm() {
+    const manifestForm = manifestMain.querySelector(".manifest-form");
+    if (!manifestForm) return;
+
+    manifestForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const saveButton = manifestForm.querySelector(".save-paper-button");
+      if (saveButton.disabled) return;
+
+      const saveError = manifestForm.querySelector("[data-save-error]");
+      saveError.hidden = true;
+      saveError.textContent = "";
+      saveButton.disabled = true;
+      saveButton.setAttribute("aria-busy", "true");
+      saveButton.querySelector(".loading-spinner").hidden = false;
+      saveButton.querySelector(".save-paper-label").textContent = "Saving paper…";
+      manifestForm.querySelector("[data-save-status]").textContent =
+        "Saving paper. Please wait.";
+
+      try {
+        const response = await fetch(manifestForm.action, {
+          method: "POST",
+          body: new FormData(manifestForm),
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        });
+        const html = await response.text();
+        if (response.redirected) {
+          window.location.assign(response.url);
+          return;
+        }
+
+        const resultDocument = new DOMParser().parseFromString(html, "text/html");
+        const resultMain = resultDocument.querySelector(".main");
+        if (!resultMain) {
+          throw new Error("The paper could not be saved. Please try again.");
+        }
+
+        manifestMain.innerHTML = resultMain.innerHTML;
+        connectManifestForm();
+      } catch (error) {
+        saveButton.disabled = false;
+        saveButton.removeAttribute("aria-busy");
+        saveButton.querySelector(".loading-spinner").hidden = true;
+        saveButton.querySelector(".save-paper-label").textContent = "Save paper";
+        const saveError = manifestForm.querySelector("[data-save-error]");
+        saveError.textContent = error.message;
+        saveError.hidden = false;
+        manifestForm.querySelector("[data-save-status]").textContent = error.message;
+      }
+    });
+  }
+
+  connectManifestForm();
+</script>
 {% endblock %}

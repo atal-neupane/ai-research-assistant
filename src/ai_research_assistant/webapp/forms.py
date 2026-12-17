@@ -1,6 +1,7 @@
 """Forms for querying papers and editing the paper manifest."""
 
 from django import forms
+from django.core.validators import RegexValidator
 
 
 class QueryForm(forms.Form):
@@ -33,7 +34,16 @@ class QueryForm(forms.Form):
 
 
 class ManifestForm(forms.Form):
-    arxiv_id = forms.CharField(label="arXiv ID", max_length=100)
+    arxiv_id = forms.CharField(
+        label="arXiv ID",
+        max_length=100,
+        validators=[
+            RegexValidator(
+                regex=r"^(?:\d{4}\.\d{4,5}|[\w.-]+/\d{7})(?:v\d+)?$",
+                message="Enter a valid arXiv ID.",
+            )
+        ],
+    )
     title = forms.CharField(label="Title", max_length=500)
     date = forms.CharField(label="Year / date", max_length=40)
     venue = forms.CharField(label="Venue", max_length=200, required=False)

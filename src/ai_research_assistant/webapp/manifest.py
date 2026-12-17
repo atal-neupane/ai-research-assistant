@@ -48,11 +48,12 @@ def load_manifest() -> tuple[list[str], list[dict[str, str]]]:
         ]
 
 
-def add_manifest_row(values: dict[str, str]) -> None:
-    """Append a paper row while retaining the existing manifest columns."""
+def add_manifest_row(values: dict[str, str]) -> int:
+    """Append a paper row and return its index."""
     headers, rows = load_manifest()
     rows.append({header: values.get(header, "") for header in headers})
     _write_manifest(headers, rows)
+    return len(rows) - 1
 
 
 def update_manifest_row(row_index: int, values: dict[str, str]) -> None:

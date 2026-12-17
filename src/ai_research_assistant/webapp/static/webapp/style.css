@@ -167,20 +167,21 @@ input::placeholder, textarea::placeholder { color: #a4ada8; }
 .filter-field input { height: 40px; padding: 0 10px; font-size: 14px; }
 .ask-button { gap: 9px; margin-top: 18px; }
 .ask-button:disabled { cursor: wait; opacity: .8; }
-.ask-spinner {
+.loading-spinner {
   display: inline-block;
-  width: 15px;
-  height: 15px;
-  border: 2px solid #ffffff70;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #ffffffa6;
   border-top-color: #fff;
   border-radius: 50%;
-  animation: ask-spin .7s linear infinite;
+  animation: loading-spin .7s linear infinite;
 }
-.ask-spinner[hidden] { display: none; }
-@keyframes ask-spin { to { transform: rotate(360deg); } }
+.loading-spinner[hidden] { display: none; }
+@keyframes loading-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .ask-spinner { animation-duration: 1.8s; }
+  .loading-spinner { animation-duration: 1.8s; }
 }
+.save-paper-button:disabled { cursor: wait; opacity: .8; }
 
 .answer-panel { border-color: #e1dcf3; }
 .answer-heading { margin-bottom: 12px; }
